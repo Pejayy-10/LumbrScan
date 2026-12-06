@@ -187,7 +187,7 @@ export default function HomeScreen() {
             Timber, clearly identified.
           </Text>
           <Text style={[styles.subtitle, { color: theme.colors.textMuted }]}>
-            Identify Coconut, Gmelina and Mango, offline.
+            Identify 6 Timber Species, offline.
           </Text>
         </View>
         <TouchableOpacity
