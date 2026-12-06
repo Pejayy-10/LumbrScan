@@ -10,7 +10,6 @@ export default function TabsLayout() {
       tabBar={() => <CustomTabBar />}
       screenOptions={{
         headerShown: false,
-        // Simple cross-fade when switching tabs
         animation: "fade",
         transitionSpec: {
           animation: "timing",
@@ -19,10 +18,10 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Home" }} />
-      <Tabs.Screen name="scan" options={{ title: "Scan & Assess" }} />
-      <Tabs.Screen name="knowledge" options={{ title: "Knowledge Base" }} />
-      <Tabs.Screen name="estimator" options={{ title: "Timber Estimator" }} />
-      <Tabs.Screen name="history" options={{ title: "Scan History" }} />
+      <Tabs.Screen name="scan" options={{ title: "Scan" }} />
+      <Tabs.Screen name="knowledge" options={{ title: "Catalog" }} />
+      <Tabs.Screen name="estimator" options={{ title: "Estimate" }} />
+      <Tabs.Screen name="history" options={{ title: "History" }} />
       <Tabs.Screen name="recommend" options={{ href: null }} />
     </Tabs>
   );

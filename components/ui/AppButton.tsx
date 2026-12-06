@@ -1,16 +1,24 @@
-import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useAppTheme } from '../../hooks/useAppTheme';
+import React from "react";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  ViewStyle,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useAppTheme } from "../../hooks/useAppTheme";
 
 type AppButtonProps = {
   label: string;
   onPress: () => void;
   icon?: keyof typeof Ionicons.glyphMap;
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: "primary" | "secondary" | "ghost";
   disabled?: boolean;
   loading?: boolean;
   accessibilityLabel?: string;
+  /** Overrides the label/icon colour, e.g. dark text on the amber accent button. */
+  labelColor?: string;
   style?: ViewStyle;
 };
 
@@ -18,16 +26,18 @@ export function AppButton({
   label,
   onPress,
   icon,
-  variant = 'primary',
+  variant = "primary",
   disabled = false,
   loading = false,
   accessibilityLabel,
+  labelColor,
   style,
 }: AppButtonProps) {
   const theme = useAppTheme();
-  const isPrimary = variant === 'primary';
-  const isGhost = variant === 'ghost';
-  const foreground = isPrimary ? theme.colors.textOnStrong : theme.colors.text;
+  const isPrimary = variant === "primary";
+  const isGhost = variant === "ghost";
+  const foreground =
+    labelColor ?? (isPrimary ? theme.colors.textOnStrong : theme.colors.text);
 
   return (
     <TouchableOpacity
@@ -43,15 +53,23 @@ export function AppButton({
           backgroundColor: isPrimary
             ? theme.colors.primary
             : isGhost
-              ? 'transparent'
+              ? "transparent"
               : theme.colors.surfaceMuted,
-          borderColor: isGhost ? 'transparent' : isPrimary ? theme.colors.primary : theme.colors.border,
+          borderColor: isGhost
+            ? "transparent"
+            : isPrimary
+              ? theme.colors.primary
+              : theme.colors.border,
           opacity: disabled || loading ? 0.48 : 1,
         },
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={foreground} /> : icon ? <Ionicons name={icon} size={18} color={foreground} /> : null}
+      {loading ? (
+        <ActivityIndicator color={foreground} />
+      ) : icon ? (
+        <Ionicons name={icon} size={18} color={foreground} />
+      ) : null}
       <Text style={[styles.label, { color: foreground }]}>{label}</Text>
     </TouchableOpacity>
   );
@@ -59,14 +77,14 @@ export function AppButton({
 
 const styles = StyleSheet.create({
   button: {
-    alignItems: 'center',
+    alignItems: "center",
     borderRadius: 16,
     borderWidth: 1,
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 8,
-    justifyContent: 'center',
+    justifyContent: "center",
     minHeight: 52,
     paddingHorizontal: 18,
   },
-  label: { fontSize: 15, fontWeight: '800' },
+  label: { fontSize: 15, fontWeight: "800" },
 });

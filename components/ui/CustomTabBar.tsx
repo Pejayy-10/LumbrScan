@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
@@ -56,31 +57,37 @@ const tabs = [
 ] as const;
 
 const ROW_HEIGHT = 52;
+const CATALOG_INDEX = 2;
 
 type TabItemProps = {
   tab: (typeof tabs)[number];
   active: boolean;
+  reduceMotion: boolean;
   onPress: () => void;
 };
 
-function TabItem({ tab, active, onPress }: TabItemProps) {
+function TabItem({ tab, active, reduceMotion, onPress }: TabItemProps) {
   const theme = useAppTheme();
   const progress = useSharedValue(active ? 1 : 0);
 
   useEffect(() => {
-    progress.value = withTiming(active ? 1 : 0, {
-      duration: 260,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [active, progress]);
+    const target = active ? 1 : 0;
+    // Reduce Motion: change state instantly, no lift or scale
+    progress.value = reduceMotion
+      ? target
+      : withTiming(target, { duration: 260, easing: Easing.out(Easing.cubic) });
+  }, [active, reduceMotion, progress]);
 
-  // Small lift on the icon of the active tab
-  const iconStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: -1.5 * progress.value },
-      { scale: 1 + 0.08 * progress.value },
-    ],
-  }));
+  const iconStyle = useAnimatedStyle(() =>
+    reduceMotion
+      ? {}
+      : {
+          transform: [
+            { translateY: -1.5 * progress.value },
+            { scale: 1 + 0.08 * progress.value },
+          ],
+        },
+  );
 
   const color = active ? theme.colors.primary : theme.colors.textMuted;
 
@@ -112,15 +119,19 @@ export function CustomTabBar() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const theme = useAppTheme();
+  const reduceMotion = useReducedMotion();
 
   const [rowWidth, setRowWidth] = useState(0);
   const tabWidth = rowWidth / tabs.length;
 
-  const activeIndex = tabs.findIndex((tab) =>
-    tab.path === "/"
-      ? pathname === "/" || pathname === "/index"
-      : pathname.startsWith(tab.path),
-  );
+  // "Explore timber uses" (/recommend) is not a tab, so treat it as part of Catalog
+  const activeIndex = pathname.startsWith("/recommend")
+    ? CATALOG_INDEX
+    : tabs.findIndex((tab) =>
+        tab.path === "/"
+          ? pathname === "/" || pathname === "/index"
+          : pathname.startsWith(tab.path),
+      );
 
   const translateX = useSharedValue(0);
   const pillOpacity = useSharedValue(0);
@@ -132,8 +143,8 @@ export function CustomTabBar() {
 
     if (visible) {
       const target = activeIndex * tabWidth;
-      if (!initialized.current) {
-        // First render: place the pill instantly, no sliding from the left edge
+      if (!initialized.current || reduceMotion) {
+        // First render, or Reduce Motion: jump straight to the tab, no sliding
         translateX.value = target;
         initialized.current = true;
       } else {
@@ -144,8 +155,12 @@ export function CustomTabBar() {
       }
     }
     // Hide the pill on screens that are not one of the five tabs
-    pillOpacity.value = withTiming(visible ? 1 : 0, { duration: 180 });
-  }, [activeIndex, rowWidth, tabWidth, translateX, pillOpacity]);
+    pillOpacity.value = reduceMotion
+      ? visible
+        ? 1
+        : 0
+      : withTiming(visible ? 1 : 0, { duration: 180 });
+  }, [activeIndex, rowWidth, tabWidth, reduceMotion, translateX, pillOpacity]);
 
   const pillStyle = useAnimatedStyle(() => ({
     opacity: pillOpacity.value,
@@ -183,6 +198,7 @@ export function CustomTabBar() {
             key={tab.path}
             tab={tab}
             active={index === activeIndex}
+            reduceMotion={reduceMotion}
             onPress={() => router.navigate(tab.route as never)}
           />
         ))}
@@ -222,5 +238,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
   },
-  tabLabel: { fontSize: 10, fontWeight: "800", marginTop: 3 },
+  // 11 pt is the minimum recommended text size on iOS (was 10)
+  tabLabel: { fontSize: 11, fontWeight: "800", marginTop: 3 },
 });

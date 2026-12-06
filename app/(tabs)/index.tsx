@@ -1,61 +1,250 @@
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Redirect, useRouter } from 'expo-router';
-import { AppButton } from '../../components/ui/AppButton';
-import { AppScreen } from '../../components/ui/AppScreen';
-import { radius, space, typeScale } from '../../constants/appTheme';
-import { SUPPORTED_SPECIES } from '../../constants/supportedSpecies';
-import { useAppTheme } from '../../hooks/useAppTheme';
-import { useOnboardingStore } from '../../stores/useOnboardingStore';
+import React, { useEffect, useState } from "react";
+import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Redirect, useRouter } from "expo-router";
+import { AppButton } from "../../components/ui/AppButton";
+import { AppScreen } from "../../components/ui/AppScreen";
+import { radius, space, typeScale } from "../../constants/appTheme";
+import { SPECIES_DICTIONARY } from "../../constants/domain";
+import { SUPPORTED_SPECIES } from "../../constants/supportedSpecies";
+import { useAppTheme } from "../../hooks/useAppTheme";
+import { useHistoryStore } from "../../stores/useHistoryStore";
+import { useOnboardingStore } from "../../stores/useOnboardingStore";
+
+const formatDate = (timestamp: string) =>
+  new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(
+    new Date(timestamp),
+  );
+
+const PHOTO_CHIPS = [
+  { icon: "scan-outline", label: "End grain" },
+  { icon: "image-outline", label: "Wood grain" },
+] as const;
+
+type ReferenceRow = {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  text: string;
+  onPress: () => void;
+};
 
 export default function HomeScreen() {
   const router = useRouter();
   const theme = useAppTheme();
-  const hasCompletedOnboarding = useOnboardingStore((state) => state.hasCompletedOnboarding);
+  const hasCompletedOnboarding = useOnboardingStore(
+    (state) => state.hasCompletedOnboarding,
+  );
+  const lastScan = useHistoryStore((state) => state.logs[0]);
 
+  // The onboarding flag is persisted in AsyncStorage and loads asynchronously.
+  // Wait for it, otherwise returning users get redirected to onboarding on launch.
+  const [hydrated, setHydrated] = useState(() =>
+    useOnboardingStore.persist.hasHydrated(),
+  );
+  useEffect(() => {
+    const unsubscribe = useOnboardingStore.persist.onFinishHydration(() =>
+      setHydrated(true),
+    );
+    setHydrated(useOnboardingStore.persist.hasHydrated());
+    return unsubscribe;
+  }, []);
+
+  if (!hydrated) {
+    return <View style={{ flex: 1, backgroundColor: theme.colors.canvas }} />;
+  }
   if (!hasCompletedOnboarding) {
     return <Redirect href="/onboarding" />;
   }
 
+  const lastSpecies = lastScan ? SPECIES_DICTIONARY[lastScan.speciesId] : null;
+  const mutedOnStrong = theme.isDark ? "#C9D7CD" : "#DCE8DE";
+
+  const referenceRows: ReferenceRow[] = [
+    {
+      icon: "hammer-outline",
+      title: "Explore timber uses",
+      text: "Find species by use, or uses by species",
+      onPress: () => router.navigate("/recommend"),
+    },
+    {
+      icon: "layers-outline",
+      title: "Structural grading",
+      text: "FPRDI strength groups and measured properties",
+      onPress: () =>
+        router.navigate({
+          pathname: "/knowledge",
+          params: { view: "grading" },
+        }),
+    },
+  ];
+
   return (
     <AppScreen>
+      {/* ── Header (same eyebrow / title / subtitle pattern as other tabs) ── */}
       <View style={styles.header}>
         <View style={styles.headerCopy}>
-          <Text style={[styles.eyebrow, { color: theme.colors.primary }]}>LUMBRSCAN</Text>
-          <Text style={[styles.title, { color: theme.colors.text }]}>Timber, clearly identified.</Text>
-          <Text style={[styles.subtitle, { color: theme.colors.textMuted }]}>A focused offline prototype for three timber species.</Text>
+          <Text style={[styles.eyebrow, { color: theme.colors.primary }]}>
+            LUMBRSCAN
+          </Text>
+          <Text style={[styles.title, { color: theme.colors.text }]}>
+            Timber, clearly identified.
+          </Text>
+          <Text style={[styles.subtitle, { color: theme.colors.textMuted }]}>
+            Identify Coconut, Gmelina and Mango, offline.
+          </Text>
         </View>
-        <View style={[styles.mark, { backgroundColor: theme.colors.primarySoft, borderColor: theme.colors.border }]}>
-          <Ionicons name="leaf-outline" size={23} color={theme.colors.primary} />
-        </View>
-      </View>
-
-      <View style={[styles.scanCard, { backgroundColor: theme.colors.surfaceStrong }]}>
-        <View style={styles.scanCardTop}>
-          <View style={[styles.scanIcon, { backgroundColor: theme.isDark ? '#314B3A' : '#2F6D52' }]}>
-            <Ionicons name="scan-outline" size={27} color="#FFFFFF" />
-          </View>
-          <View style={styles.scanCopy}>
-            <Text style={[styles.scanEyebrow, { color: theme.colors.accent }]}>OFFLINE SCAN</Text>
-            <Text style={[styles.scanTitle, { color: theme.colors.textOnStrong }]}>Identify one clear board</Text>
-          </View>
-        </View>
-        <Text style={[styles.scanText, { color: theme.isDark ? '#C9D7CD' : '#DCE8DE' }]}>Capture the cut end and wood-grain surface of the same board. The prototype supports Coconut, Gmelina, and Mango.</Text>
-        <AppButton label="Start a scan" icon="camera-outline" onPress={() => router.navigate('/(tabs)/scan')} style={{ marginTop: 18, backgroundColor: theme.colors.accent, borderColor: theme.colors.accent }} />
-      </View>
-
-      <View style={styles.sectionHeader}>
-        <View>
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Available species</Text>
-          <Text style={[styles.sectionSub, { color: theme.colors.textMuted }]}>Current model and local reference catalog</Text>
-        </View>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open species catalog" onPress={() => router.navigate('/knowledge')}>
-          <Text style={[styles.link, { color: theme.colors.primary }]}>View catalog</Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="How LumbrScan works"
+          activeOpacity={0.82}
+          onPress={() => router.push("/onboarding")}
+          style={[
+            styles.helpButton,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <Ionicons
+            name="help-circle-outline"
+            size={24}
+            color={theme.colors.primary}
+          />
         </TouchableOpacity>
       </View>
 
-      <View style={styles.speciesGrid}>
+      {/* ── Primary action ── */}
+      <View
+        style={[
+          styles.scanCard,
+          { backgroundColor: theme.colors.surfaceStrong },
+        ]}
+      >
+        <Text style={[styles.scanEyebrow, { color: theme.colors.accent }]}>
+          OFFLINE SCAN
+        </Text>
+        <Text style={[styles.scanTitle, { color: theme.colors.textOnStrong }]}>
+          Identify one board
+        </Text>
+        <Text style={[styles.scanText, { color: mutedOnStrong }]}>
+          Two photos of the same board:
+        </Text>
+        <View style={styles.chips}>
+          {PHOTO_CHIPS.map((chip) => (
+            <View key={chip.label} style={styles.chip}>
+              <Ionicons name={chip.icon} size={15} color="#FFFFFF" />
+              <Text style={styles.chipText}>{chip.label}</Text>
+            </View>
+          ))}
+        </View>
+        <AppButton
+          label="Start a scan"
+          icon="camera-outline"
+          labelColor="#FFFFFF"
+          onPress={() => router.navigate("/(tabs)/scan")}
+          style={{
+            marginTop: 20,
+            backgroundColor: theme.colors.accent,
+            borderColor: theme.colors.accent,
+          }}
+        />
+      </View>
+
+      {/* ── Last scan (only once the user has history) ── */}
+      {lastScan && lastSpecies ? (
+        <>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+              Last scan
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="See all scan history"
+              onPress={() => router.navigate("/history")}
+            >
+              <Text style={[styles.link, { color: theme.colors.primary }]}>
+                See all
+              </Text>
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Open last scan, ${lastSpecies.commonName}`}
+            activeOpacity={0.82}
+            onPress={() => router.navigate(`/history/${lastScan.id}`)}
+            style={[
+              styles.lastScan,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            {lastScan.imageUri ? (
+              <Image
+                source={{ uri: lastScan.imageUri }}
+                style={[
+                  styles.lastThumb,
+                  { backgroundColor: theme.colors.surfaceMuted },
+                ]}
+              />
+            ) : (
+              <View
+                style={[
+                  styles.lastThumb,
+                  styles.centered,
+                  { backgroundColor: theme.colors.primarySoft },
+                ]}
+              >
+                <Ionicons
+                  name="image-outline"
+                  size={22}
+                  color={theme.colors.primary}
+                />
+              </View>
+            )}
+            <View style={styles.flex}>
+              <Text style={[styles.lastName, { color: theme.colors.text }]}>
+                {lastSpecies.commonName.replace(" (Coco Lumber)", "")}
+              </Text>
+              <Text
+                style={[styles.botanical, { color: theme.colors.textMuted }]}
+              >
+                {lastSpecies.botanicalName}
+              </Text>
+              <Text style={[styles.lastMeta, { color: theme.colors.primary }]}>
+                {Math.round(lastScan.confidence * 100)}% confidence{" "}
+                <Text style={{ color: theme.colors.textMuted }}>
+                  · {formatDate(lastScan.timestamp)}
+                </Text>
+              </Text>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={20}
+              color={theme.colors.textMuted}
+            />
+          </TouchableOpacity>
+        </>
+      ) : null}
+
+      {/* ── Supported species ── */}
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+          Supported species
+        </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Open catalog"
+          onPress={() => router.navigate("/knowledge")}
+        >
+          <Text style={[styles.link, { color: theme.colors.primary }]}>
+            Open catalog
+          </Text>
+        </TouchableOpacity>
+      </View>
+      <View style={styles.speciesRow}>
         {SUPPORTED_SPECIES.map((species) => (
           <TouchableOpacity
             key={species.id}
@@ -63,69 +252,252 @@ export default function HomeScreen() {
             accessibilityLabel={`View ${species.commonName} reference`}
             activeOpacity={0.82}
             onPress={() => router.navigate(`/species/${species.id}`)}
-            style={[styles.speciesCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+            style={[
+              styles.speciesCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}
           >
-            <View style={[styles.swatch, { backgroundColor: species.colorHex }]} />
-            <Text numberOfLines={1} style={[styles.speciesName, { color: theme.colors.text }]}>{species.commonName.replace(' (Coco Lumber)', '')}</Text>
-            <Text numberOfLines={1} style={[styles.speciesBotanical, { color: theme.colors.textMuted }]}>{species.botanicalName}</Text>
+            <View
+              style={[styles.woodMark, { backgroundColor: species.colorHex }]}
+            >
+              <Ionicons name="leaf-outline" size={18} color="#FFFFFF" />
+            </View>
+            <Text
+              numberOfLines={1}
+              style={[styles.speciesName, { color: theme.colors.text }]}
+            >
+              {species.commonName
+                .replace(" (Coco Lumber)", "")
+                .replace(" Wood", "")}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[styles.botanical, { color: theme.colors.textMuted }]}
+            >
+              {species.botanicalName}
+            </Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      <View style={styles.utilityGrid}>
-        <TouchableOpacity onPress={() => router.navigate('/recommend')} style={[styles.utilityCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]} activeOpacity={0.82} accessibilityRole="button" accessibilityLabel="Explore documented timber uses">
-          <Ionicons name="library-outline" size={21} color={theme.colors.primary} />
-          <View style={styles.utilityCopy}><Text style={[styles.utilityTitle, { color: theme.colors.text }]}>Explore timber uses</Text><Text style={[styles.utilityText, { color: theme.colors.textMuted }]}>Find species by use, or uses by species</Text></View>
-          <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => router.navigate('/estimator')} style={[styles.utilityCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]} activeOpacity={0.82} accessibilityRole="button" accessibilityLabel="Open price estimator">
-          <Ionicons name="calculator-outline" size={21} color={theme.colors.primary} />
-          <View style={styles.utilityCopy}><Text style={[styles.utilityTitle, { color: theme.colors.text }]}>Price estimator</Text><Text style={[styles.utilityText, { color: theme.colors.textMuted }]}>Reference prices for the three supported species</Text></View>
-          <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => router.navigate('/history')} style={[styles.utilityCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]} activeOpacity={0.82} accessibilityRole="button" accessibilityLabel="Open scan history">
-          <Ionicons name="time-outline" size={21} color={theme.colors.primary} />
-          <View style={styles.utilityCopy}><Text style={[styles.utilityTitle, { color: theme.colors.text }]}>Scan history</Text><Text style={[styles.utilityText, { color: theme.colors.textMuted }]}>Your local scan record</Text></View>
-          <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-        </TouchableOpacity>
+      {/* ── Reference (one grouped card) ── */}
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+          Reference
+        </Text>
+      </View>
+      <View
+        style={[
+          styles.group,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border,
+          },
+        ]}
+      >
+        {referenceRows.map((row, index) => (
+          <TouchableOpacity
+            key={row.title}
+            accessibilityRole="button"
+            accessibilityLabel={row.title}
+            activeOpacity={0.82}
+            onPress={row.onPress}
+            style={[
+              styles.groupRow,
+              index > 0 && {
+                borderTopColor: theme.colors.border,
+                borderTopWidth: 1,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.iconTile,
+                { backgroundColor: theme.colors.primarySoft },
+              ]}
+            >
+              <Ionicons
+                name={row.icon}
+                size={20}
+                color={theme.colors.primary}
+              />
+            </View>
+            <View style={styles.flex}>
+              <Text style={[styles.rowTitle, { color: theme.colors.text }]}>
+                {row.title}
+              </Text>
+              <Text style={[styles.rowText, { color: theme.colors.textMuted }]}>
+                {row.text}
+              </Text>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={theme.colors.textMuted}
+            />
+          </TouchableOpacity>
+        ))}
       </View>
 
-      <View style={[styles.note, { backgroundColor: theme.colors.primarySoft, borderColor: theme.colors.border }]}>
-        <Ionicons name="information-circle-outline" size={19} color={theme.colors.primary} />
-        <Text style={[styles.noteText, { color: theme.colors.textMuted }]}>Species identification is not a structural-grade, defect, or construction-suitability assessment.</Text>
+      <View
+        style={[
+          styles.note,
+          {
+            backgroundColor: theme.colors.primarySoft,
+            borderColor: theme.colors.border,
+          },
+        ]}
+      >
+        <Ionicons
+          name="information-circle-outline"
+          size={19}
+          color={theme.colors.primary}
+        />
+        <Text style={[styles.noteText, { color: theme.colors.textMuted }]}>
+          Species identification is not a structural-grade, defect, or
+          construction-suitability assessment.
+        </Text>
       </View>
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { alignItems: 'flex-start', flexDirection: 'row', gap: 12, justifyContent: 'space-between', marginBottom: space.xl },
-  headerCopy: { flex: 1, flexShrink: 1 },
-  eyebrow: { fontSize: typeScale.eyebrow, fontWeight: '900', letterSpacing: 1.4 },
-  title: { fontSize: 30, fontWeight: '900', letterSpacing: -1.05, lineHeight: 36, marginTop: 7 },
+  flex: { flex: 1 },
+  centered: { alignItems: "center", justifyContent: "center" },
+
+  header: {
+    alignItems: "flex-start",
+    flexDirection: "row",
+    gap: 12,
+    justifyContent: "space-between",
+  },
+  headerCopy: { flex: 1 },
+  eyebrow: {
+    fontSize: typeScale.eyebrow,
+    fontWeight: "900",
+    letterSpacing: 1.3,
+  },
+  title: {
+    fontSize: typeScale.display,
+    fontWeight: "900",
+    letterSpacing: -1.1,
+    lineHeight: 38,
+    marginTop: 7,
+  },
   subtitle: { fontSize: typeScale.body, lineHeight: 21, marginTop: 8 },
-  mark: { alignItems: 'center', borderRadius: radius.md, borderWidth: 1, height: 48, justifyContent: 'center', width: 48 },
-  scanCard: { borderRadius: radius.lg, padding: space.lg },
-  scanCardTop: { alignItems: 'center', flexDirection: 'row', gap: 14 },
-  scanIcon: { alignItems: 'center', borderRadius: 18, height: 52, justifyContent: 'center', width: 52 },
-  scanCopy: { flex: 1 },
-  scanEyebrow: { fontSize: typeScale.eyebrow, fontWeight: '900', letterSpacing: 1.1 },
-  scanTitle: { fontSize: 20, fontWeight: '900', letterSpacing: -0.35, marginTop: 3 },
-  scanText: { fontSize: 14, lineHeight: 20, marginTop: 16 },
-  sectionHeader: { alignItems: 'flex-end', flexDirection: 'row', justifyContent: 'space-between', marginBottom: space.md, marginTop: space.xxl },
-  sectionTitle: { fontSize: typeScale.title, fontWeight: '900', letterSpacing: -0.4 },
-  sectionSub: { fontSize: 13, marginTop: 3 },
-  link: { fontSize: 13, fontWeight: '800' },
-  speciesGrid: { flexDirection: 'row', gap: 10 },
-  speciesCard: { borderRadius: radius.md, borderWidth: 1, flex: 1, minHeight: 124, padding: 13 },
-  swatch: { borderRadius: 6, height: 8, marginBottom: 16, width: 32 },
-  speciesName: { fontSize: 15, fontWeight: '900' },
-  speciesBotanical: { fontSize: 11, fontStyle: 'italic', marginTop: 4 },
-  utilityGrid: { gap: 10, marginTop: space.lg },
-  utilityCard: { alignItems: 'center', borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: 12, minHeight: 76, paddingHorizontal: 16 },
-  utilityCopy: { flex: 1 },
-  utilityTitle: { fontSize: 15, fontWeight: '900' },
-  utilityText: { fontSize: 12, lineHeight: 17, marginTop: 3 },
-  note: { alignItems: 'flex-start', borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: 10, marginTop: space.lg, padding: 14 },
+  helpButton: {
+    alignItems: "center",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    height: 46,
+    justifyContent: "center",
+    width: 46,
+  },
+
+  scanCard: {
+    borderRadius: radius.lg,
+    marginTop: space.lg,
+    padding: space.lg,
+  },
+  scanEyebrow: {
+    fontSize: typeScale.eyebrow,
+    fontWeight: "900",
+    letterSpacing: 1.1,
+  },
+  scanTitle: {
+    fontSize: 24,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+    marginTop: 6,
+  },
+  scanText: { fontSize: 14, lineHeight: 20, marginTop: 8 },
+  chips: { flexDirection: "row", gap: 8, marginTop: 12 },
+  chip: {
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderRadius: radius.pill,
+    flexDirection: "row",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  chipText: { color: "#FFFFFF", fontSize: 12, fontWeight: "700" },
+
+  sectionHeader: {
+    alignItems: "baseline",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: space.sm,
+    marginTop: space.xl,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+  },
+  link: { fontSize: 13, fontWeight: "800" },
+
+  lastScan: {
+    alignItems: "center",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 12,
+    padding: 10,
+  },
+  lastThumb: { borderRadius: 12, height: 68, width: 68 },
+  lastName: { fontSize: 16, fontWeight: "800" },
+  botanical: { fontSize: 12, fontStyle: "italic", marginTop: 2 },
+  lastMeta: { fontSize: 12, fontWeight: "800", marginTop: 6 },
+
+  speciesRow: { flexDirection: "row", gap: 10 },
+  speciesCard: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    flex: 1,
+    padding: 12,
+  },
+  woodMark: {
+    alignItems: "center",
+    borderRadius: 12,
+    height: 38,
+    justifyContent: "center",
+    marginBottom: 12,
+    width: 38,
+  },
+  speciesName: { fontSize: 14, fontWeight: "800" },
+
+  group: { borderRadius: radius.md, borderWidth: 1, overflow: "hidden" },
+  groupRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12,
+    minHeight: 72,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  iconTile: {
+    alignItems: "center",
+    borderRadius: 14,
+    height: 42,
+    justifyContent: "center",
+    width: 42,
+  },
+  rowTitle: { fontSize: 15, fontWeight: "800" },
+  rowText: { fontSize: 12, lineHeight: 17, marginTop: 2 },
+
+  note: {
+    alignItems: "flex-start",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 10,
+    marginTop: space.lg,
+    padding: 14,
+  },
   noteText: { flex: 1, fontSize: 12, lineHeight: 18 },
 });

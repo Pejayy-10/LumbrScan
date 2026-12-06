@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -7,7 +7,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { AppScreen } from "../../components/ui/AppScreen";
 import { StructuralGradingView } from "../../components/modules/knowledge/StructuralGradingView";
 import { radius, space, typeScale } from "../../constants/appTheme";
@@ -28,8 +28,17 @@ const VIEW_OPTIONS: {
 export default function KnowledgeScreen() {
   const router = useRouter();
   const theme = useAppTheme();
+  const params = useLocalSearchParams<{ view?: string }>();
   const [view, setView] = useState<CatalogView>("species");
   const [query, setQuery] = useState("");
+
+  // Lets other screens (e.g. Home) open Catalog directly on a given view
+  useEffect(() => {
+    if (params.view === "grading" || params.view === "species") {
+      setView(params.view);
+    }
+  }, [params.view]);
+
   const species = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     if (!normalized) return SUPPORTED_SPECIES;
