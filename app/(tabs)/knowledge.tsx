@@ -11,7 +11,16 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { AppScreen } from "../../components/ui/AppScreen";
 import { StructuralGradingView } from "../../components/modules/knowledge/StructuralGradingView";
 import { radius, space, typeScale } from "../../constants/appTheme";
-import { SUPPORTED_SPECIES } from "../../constants/supportedSpecies";
+import {
+  FPRDI_GROUP_SCALE,
+  FprdiGroupId,
+  getGrading,
+} from "../../constants/structuralGrading";
+import {
+  CATALOG_ONLY_SPECIES,
+  CatalogOnlySpecies,
+  SUPPORTED_SPECIES,
+} from "../../constants/supportedSpecies";
 import { useAppTheme } from "../../hooks/useAppTheme";
 
 type CatalogView = "species" | "grading";
@@ -24,6 +33,21 @@ const VIEW_OPTIONS: {
   { key: "species", label: "Species", icon: "library-outline" },
   { key: "grading", label: "Structural grading", icon: "layers-outline" },
 ];
+
+const GROUP_INDEX = (id: FprdiGroupId) =>
+  FPRDI_GROUP_SCALE.findIndex((group) => group.id === id);
+
+// "Group III", or "Group II–III" when the species' entries span groups
+const strengthLabel = (species: CatalogOnlySpecies): string | null => {
+  const groups = species.gradingIds
+    .map((id) => getGrading(id)?.grade?.group)
+    .filter((group): group is FprdiGroupId => Boolean(group))
+    .sort((a, b) => GROUP_INDEX(a) - GROUP_INDEX(b));
+  if (groups.length === 0) return null;
+  const first = groups[0];
+  const last = groups[groups.length - 1];
+  return first === last ? `Group ${first}` : `Group ${first}–${last}`;
+};
 
 export default function KnowledgeScreen() {
   const router = useRouter();
@@ -39,15 +63,27 @@ export default function KnowledgeScreen() {
     }
   }, [params.view]);
 
-  const species = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
+  const normalized = query.trim().toLowerCase();
+
+  const scannerSpecies = useMemo(() => {
     if (!normalized) return SUPPORTED_SPECIES;
     return SUPPORTED_SPECIES.filter((item) =>
       [item.commonName, item.botanicalName, item.localName].some((value) =>
         value.toLowerCase().includes(normalized),
       ),
     );
-  }, [query]);
+  }, [normalized]);
+
+  const referenceSpecies = useMemo(() => {
+    if (!normalized) return CATALOG_ONLY_SPECIES;
+    return CATALOG_ONLY_SPECIES.filter((item) =>
+      [item.commonName, item.botanicalName].some((value) =>
+        value.toLowerCase().includes(normalized),
+      ),
+    );
+  }, [normalized]);
+
+  const totalCount = scannerSpecies.length + referenceSpecies.length;
 
   return (
     <AppScreen>
@@ -57,13 +93,13 @@ export default function KnowledgeScreen() {
         </Text>
         <Text style={[styles.title, { color: theme.colors.text }]}>
           {view === "species"
-            ? "Three species, clearly scoped."
+            ? "Six species, clearly scoped."
             : "Structural grading."}
         </Text>
         <Text style={[styles.subtitle, { color: theme.colors.textMuted }]}>
           {view === "species"
-            ? "Browse only the species currently supported by the offline prototype."
-            : "FPRDI strength groups and measured properties. Missing data is shown as insufficient, never estimated."}
+            ? "Browse every species in the catalog. The scanner can identify Coconut, Gmelina and Mango."
+            : "Strength groups and measured properties. Missing data is shown as insufficient, never estimated."}
         </Text>
       </View>
 
@@ -132,7 +168,7 @@ export default function KnowledgeScreen() {
             />
             <TextInput
               accessibilityLabel="Search the species catalog"
-              placeholder="Search Coconut, Gmelina, or Mango"
+              placeholder="Search by species name"
               placeholderTextColor={theme.colors.textMuted}
               selectionColor={theme.colors.primary}
               style={[styles.input, { color: theme.colors.text }]}
@@ -155,18 +191,103 @@ export default function KnowledgeScreen() {
           </View>
 
           <Text style={[styles.count, { color: theme.colors.textMuted }]}>
-            {species.length} supported species
+            {totalCount} {totalCount === 1 ? "species" : "species"}
           </Text>
+
           <View style={styles.list}>
-            {species.map((item) => (
-              <View key={item.id}>
+            {/* Scanner species: full reference page */}
+            {scannerSpecies.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${item.commonName} reference`}
+                activeOpacity={0.82}
+                onPress={() => router.navigate(`/species/${item.id}`)}
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                <View
+                  style={[styles.woodMark, { backgroundColor: item.colorHex }]}
+                >
+                  <Ionicons name="leaf-outline" size={20} color="#FFFFFF" />
+                </View>
+                <View style={styles.cardCopy}>
+                  <Text style={[styles.name, { color: theme.colors.text }]}>
+                    {item.commonName}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.botanical,
+                      { color: theme.colors.textMuted },
+                    ]}
+                  >
+                    {item.botanicalName}
+                  </Text>
+                  <Text
+                    numberOfLines={2}
+                    style={[styles.grain, { color: theme.colors.textMuted }]}
+                  >
+                    {item.grainCharacteristics}
+                  </Text>
+                  <View style={styles.tags}>
+                    <View
+                      style={[
+                        styles.tag,
+                        { backgroundColor: theme.colors.accentSoft },
+                      ]}
+                    >
+                      <Ionicons
+                        name="scan-outline"
+                        size={12}
+                        color={theme.colors.warning}
+                      />
+                      <Text
+                        style={[
+                          styles.tagText,
+                          { color: theme.colors.warning },
+                        ]}
+                      >
+                        Scanner
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.price, { color: theme.colors.primary }]}>
+                    Reference price: ₱{item.pricePerBoardFootPhp.min}–₱
+                    {item.pricePerBoardFootPhp.max} / bd.ft
+                  </Text>
+                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={19}
+                  color={theme.colors.textMuted}
+                />
+              </TouchableOpacity>
+            ))}
+
+            {/* Reference-only species: no detail page yet */}
+            {referenceSpecies.map((item) => {
+              const strength = strengthLabel(item);
+              const open = () => router.navigate(`/species/${item.id}`);
+              return (
                 <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open ${item.commonName} reference`}
-                  activeOpacity={0.82}
-                  onPress={() => router.navigate(`/species/${item.id}`)}
+                  key={item.id}
+                  accessibilityRole={item.detailsAvailable ? "button" : "text"}
+                  accessibilityLabel={
+                    item.detailsAvailable
+                      ? `Open ${item.commonName} reference`
+                      : `${item.commonName}. Details coming soon.`
+                  }
+                  activeOpacity={item.detailsAvailable ? 0.82 : 1}
+                  disabled={!item.detailsAvailable}
+                  onPress={open}
                   style={[
                     styles.card,
+                    styles.cardCompact,
                     {
                       backgroundColor: theme.colors.surface,
                       borderColor: theme.colors.border,
@@ -193,29 +314,61 @@ export default function KnowledgeScreen() {
                     >
                       {item.botanicalName}
                     </Text>
-                    <Text
-                      numberOfLines={2}
-                      style={[styles.grain, { color: theme.colors.textMuted }]}
-                    >
-                      {item.grainCharacteristics}
-                    </Text>
-                    <Text
-                      style={[styles.price, { color: theme.colors.primary }]}
-                    >
-                      Reference price: ₱{item.pricePerBoardFootPhp.min}–₱
-                      {item.pricePerBoardFootPhp.max} / bd.ft
-                    </Text>
+                    <View style={styles.tags}>
+                      {strength ? (
+                        <View
+                          style={[
+                            styles.tag,
+                            { backgroundColor: theme.colors.primarySoft },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.tagText,
+                              { color: theme.colors.primary },
+                            ]}
+                          >
+                            {strength}
+                          </Text>
+                        </View>
+                      ) : null}
+                      {!item.detailsAvailable ? (
+                        <View
+                          style={[
+                            styles.tag,
+                            { backgroundColor: theme.colors.surfaceMuted },
+                          ]}
+                        >
+                          <Ionicons
+                            name="time-outline"
+                            size={12}
+                            color={theme.colors.textMuted}
+                          />
+                          <Text
+                            style={[
+                              styles.tagText,
+                              { color: theme.colors.textMuted },
+                            ]}
+                          >
+                            Details coming soon
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
                   </View>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={19}
-                    color={theme.colors.textMuted}
-                  />
+                  {item.detailsAvailable ? (
+                    <Ionicons
+                      name="chevron-forward"
+                      size={19}
+                      color={theme.colors.textMuted}
+                    />
+                  ) : null}
                 </TouchableOpacity>
-              </View>
-            ))}
+              );
+            })}
           </View>
-          {species.length === 0 ? (
+
+          {totalCount === 0 ? (
             <View
               style={[
                 styles.empty,
@@ -233,10 +386,11 @@ export default function KnowledgeScreen() {
               <Text
                 style={[styles.emptyText, { color: theme.colors.textMuted }]}
               >
-                Try Coconut, Gmelina, or Mango.
+                Try Coconut, Gmelina, Mango, Acacia, Eucalyptus or Mahogany.
               </Text>
             </View>
           ) : null}
+
           <View
             style={[
               styles.note,
@@ -253,7 +407,9 @@ export default function KnowledgeScreen() {
             />
             <Text style={[styles.noteText, { color: theme.colors.textMuted }]}>
               Price ranges are project reference values. Verify current local
-              market pricing before purchase or construction decisions.
+              market pricing before purchase or construction decisions. Acacia,
+              Eucalyptus and Mahogany have strength data under Structural
+              grading; their species pages are not written yet.
             </Text>
           </View>
         </>
@@ -322,6 +478,7 @@ const styles = StyleSheet.create({
     minHeight: 128,
     padding: 14,
   },
+  cardCompact: { minHeight: 96 },
   woodMark: {
     alignItems: "center",
     borderRadius: 14,
@@ -333,6 +490,16 @@ const styles = StyleSheet.create({
   name: { fontSize: 17, fontWeight: "900" },
   botanical: { fontSize: 12, fontStyle: "italic", marginTop: 2 },
   grain: { fontSize: 12, lineHeight: 17, marginTop: 9 },
+  tags: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
+  tag: {
+    alignItems: "center",
+    borderRadius: radius.pill,
+    flexDirection: "row",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  tagText: { fontSize: 11, fontWeight: "800" },
   price: { fontSize: 12, fontWeight: "800", marginTop: 8 },
   empty: {
     alignItems: "center",
@@ -341,7 +508,7 @@ const styles = StyleSheet.create({
     padding: 28,
   },
   emptyTitle: { fontSize: 16, fontWeight: "900", marginTop: 10 },
-  emptyText: { fontSize: 13, marginTop: 4 },
+  emptyText: { fontSize: 13, marginTop: 4, textAlign: "center" },
   note: {
     alignItems: "flex-start",
     borderRadius: radius.md,

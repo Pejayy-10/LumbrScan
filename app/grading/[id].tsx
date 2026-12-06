@@ -67,6 +67,8 @@ export default function GradingDetailScreen() {
   const groupName = item.grade
     ? FPRDI_GROUP_SCALE.find((group) => group.id === item.grade?.group)?.name
     : null;
+  const groupPrefix = item.groupPrefix ?? "FPRDI Group";
+  const hasAdditional = item.additionalProperties.length > 0;
 
   const statusColors = (status: SuitabilityStatus) => {
     switch (status) {
@@ -254,7 +256,7 @@ export default function GradingDetailScreen() {
             <Text
               style={[styles.heroGroup, { color: theme.colors.textOnStrong }]}
             >
-              FPRDI Group {item.grade.group} · {groupName}
+              {groupPrefix} {item.grade.group} · {groupName}
             </Text>
             <Text style={styles.heroDetail}>{item.grade.detail}</Text>
           </>
@@ -266,7 +268,7 @@ export default function GradingDetailScreen() {
               Insufficient data
             </Text>
             <Text style={styles.heroDetail}>
-              No FPRDI strength group is available for this species.
+              No strength group is available for this species.
             </Text>
           </>
         )}
@@ -304,39 +306,42 @@ export default function GradingDetailScreen() {
               </Text>
             </View>
             <Text style={[styles.source, { color: theme.colors.textMuted }]}>
-              Clear-wood averages used by FPRDI to assign the group.
+              {item.groupingCaption ??
+                "Clear-wood averages used by FPRDI to assign the group."}
             </Text>
             {renderTable(item.groupingProperties)}
           </View>
 
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <View style={styles.cardHeading}>
-              <View
-                style={[
-                  styles.icon,
-                  { backgroundColor: theme.colors.primarySoft },
-                ]}
-              >
-                <Ionicons
-                  name="list-outline"
-                  size={18}
-                  color={theme.colors.primary}
-                />
+          {hasAdditional ? (
+            <View
+              style={[
+                styles.card,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
+              <View style={styles.cardHeading}>
+                <View
+                  style={[
+                    styles.icon,
+                    { backgroundColor: theme.colors.primarySoft },
+                  ]}
+                >
+                  <Ionicons
+                    name="list-outline"
+                    size={18}
+                    color={theme.colors.primary}
+                  />
+                </View>
+                <Text style={[styles.cardTitle, { color: theme.colors.text }]}>
+                  Other printed properties
+                </Text>
               </View>
-              <Text style={[styles.cardTitle, { color: theme.colors.text }]}>
-                Other printed properties
-              </Text>
+              {renderTable(item.additionalProperties)}
             </View>
-            {renderTable(item.additionalProperties)}
-          </View>
+          ) : null}
         </>
       ) : (
         <View
@@ -437,8 +442,9 @@ export default function GradingDetailScreen() {
           </>
         ) : (
           <Text style={[styles.body, { color: theme.colors.textMuted }]}>
-            Insufficient data. Suitability cannot be assessed without an FPRDI
-            strength group.
+            {item.grade
+              ? `Insufficient data. The end-use report covers Groups I to III only, so documented end-uses for Group ${item.grade.group} are not available yet.`
+              : "Insufficient data. Suitability cannot be assessed without a strength group."}
           </Text>
         )}
       </View>

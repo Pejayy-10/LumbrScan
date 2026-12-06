@@ -141,8 +141,9 @@ export function StructuralGradingView() {
           </Text>
         </View>
         <Text style={[styles.legendNote, { color: theme.colors.textMuted }]}>
-          Copied from FPRDI Trade Bulletin No. 4. The app does not compute or
-          change groups.
+          Most groups are copied from FPRDI Trade Bulletin No. 4. Mango and
+          Coconut use other sources, noted on each page. The app does not
+          compute or change groups.
         </Text>
       </View>
 
@@ -240,9 +241,9 @@ export function StructuralGradingView() {
             "Relative density",
           );
           const hasData = item.groupingProperties.length > 0;
-          const scannerSupported = (
-            SUPPORTED_SPECIES_IDS as readonly string[]
-          ).includes(item.id);
+          const scannerSupported = SUPPORTED_SPECIES_IDS.some(
+            (sid) => item.id === sid || item.id.startsWith(`${sid}_`),
+          );
           const stats = [
             { label: "MOR", value: mor?.green, unit: "MPa" },
             { label: "MOE", value: moe?.green, unit: "GPa" },

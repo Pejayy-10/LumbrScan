@@ -1,7 +1,9 @@
 // Structural grading reference data for every species covered by the report.
-// Source: "Philippine Timber Strength Analysis and Construction Suitability
+// Sources: "Philippine Timber Strength Analysis and Construction Suitability
 // Assessment" (13 Nov 2026), built on FPRDI Trade Bulletin Series No. 4
-// (Alipon & Bondad) plus the additional research listed in its Section 8.
+// (Alipon & Bondad) plus the additional research listed in its Section 8, and
+// the "Gmelina, Mango, Coconut, Mahogany, Acacia and Eucalyptus: Timber
+// Strength Data" sheet (Tables 3.1 and 3.2).
 // A null value means no value is printed in the source; it is never estimated.
 
 export type FprdiGroupId = "I" | "II" | "III" | "IV" | "V";
@@ -61,9 +63,13 @@ export interface SpeciesGrading {
   commonName: string;
   botanicalName: string;
   colorHex: string;
-  /** FPRDI group copied from the bulletin. null = no group available. */
+  /** Strength group copied from the source. null = no group available. */
   grade: { group: FprdiGroupId; detail: string } | null;
-  /** Sample size and bulletin pages, e.g. "10 trees · bulletin pp. 40–41". */
+  /** Prefix shown before the group. Defaults to "FPRDI Group". */
+  groupPrefix?: string;
+  /** Caption above the grouping table. Defaults to the FPRDI wording. */
+  groupingCaption?: string;
+  /** Sample size and source, e.g. "10 trees · bulletin pp. 40–41". */
   sampleNote: string | null;
   groupingProperties: GradingProperty[];
   additionalProperties: GradingProperty[];
@@ -177,9 +183,15 @@ const BULLETIN_NOTE_GREEN_ONLY =
   "Green-condition values only. All 12% moisture values are printed as “-” in the bulletin.";
 const ACACIA_NOTE =
   "The bulletin lists three different Acacia species in different strength groups. Always identify which Acacia you mean.";
+const COCONUT_1985_NOTES = [
+  "Historical Philippine reference (UNIDO DP/ID/SER.A/649, 1985, based on V.K. Sulc and PCA-Zamboanga tests). It is the only Philippine source with strength groups found, so state the year when citing it.",
+  "The 1985 report uses classes C1 to C5. They are matched to Groups I to V by order, which is an assumption. Verify the values against the original tables (Tables 11–16).",
+  "Coconut is a palm stem, not true timber. Strength rises with density and changes with moisture, so always state the density group and the condition.",
+  "Low-density core wood (basic density below 400 kg/m³) is not recommended for structural use and has no values here.",
+];
 
 // ---------------------------------------------------------------------------
-// Data, ordered by strength group, then name. Species without a group last.
+// Data, ordered by strength group, then name.
 // ---------------------------------------------------------------------------
 export const STRUCTURAL_GRADING: SpeciesGrading[] = [
   {
@@ -331,7 +343,7 @@ export const STRUCTURAL_GRADING: SpeciesGrading[] = [
     research: [],
     dataNotes: [
       BULLETIN_NOTE_GREEN_ONLY,
-      "One tree only. Toughness is not printed.",
+      "One tree only (Agusan del Sur), so treat the values as indicative. Toughness is not printed.",
       ACACIA_NOTE,
     ],
   },
@@ -362,8 +374,38 @@ export const STRUCTURAL_GRADING: SpeciesGrading[] = [
     research: [],
     dataNotes: [
       BULLETIN_NOTE_GREEN_ONLY,
-      "One tree only. Toughness is not printed.",
+      "One tree only (Agusan del Sur), so treat the values as indicative. Toughness is not printed.",
       ACACIA_NOTE,
+    ],
+  },
+  {
+    id: "coconut_high",
+    commonName: "Coconut (high-density)",
+    botanicalName: "Cocos nucifera L.",
+    colorHex: "#854D0E",
+    grade: {
+      group: "II",
+      detail:
+        "Group II at 12% moisture. In green condition it is Group II–III (C2 on MOE, C3 on MOR; full-size tests).",
+    },
+    groupPrefix: "Strength group",
+    groupingCaption:
+      "Averages for the dermal (outer) zone, basic density 600 kg/m³ and above. Historical 1985 Philippine reference, not the FPRDI bulletin.",
+    sampleNote: "Dermal zone · UNIDO DP/ID/SER.A/649 (1985), PCA-Zamboanga",
+    groupingProperties: grouping(
+      [86.0, 104.0],
+      [10.86, 11.41],
+      [49.0, 57.0],
+      [N, N],
+      [N, N],
+      [N, N],
+    ),
+    additionalProperties: [],
+    suitability: null,
+    research: [],
+    dataNotes: [
+      ...COCONUT_1985_NOTES,
+      "SPL perpendicular to grain and shear for this group were unreadable in the OCR copy, so they are left blank. Relative density is given only as basic density (600 kg/m³ and above).",
     ],
   },
   {
@@ -394,6 +436,31 @@ export const STRUCTURAL_GRADING: SpeciesGrading[] = [
     dataNotes: [
       "12% SPL in bending is left blank: the printed 5.73 is implausible next to the green value 37.31 and is treated as a probable printing error, not corrected.",
       "Group III even though its 12% MOR and MOE are higher than Narra (Group II). FPRDI grouping uses several properties and class limits that are not printed, so never regroup from a single value.",
+    ],
+  },
+  {
+    id: "eucalyptus",
+    commonName: "Eucalyptus (River red gum)",
+    botanicalName: "Eucalyptus camaldulensis Dehnh.",
+    colorHex: "#9A3412",
+    grade: { group: "III", detail: "Plantation species" },
+    sampleNote: "6 trees · FPRDI bulletin pp. 40–41",
+    groupingProperties: grouping(
+      [78.74, N],
+      [10.24, N],
+      [36.67, N],
+      [7.15, N],
+      [6.25, N],
+      [0.66, N],
+    ),
+    additionalProperties: [],
+    suitability: GROUP_III_USES,
+    research: [],
+    dataNotes: [
+      "Only this Eucalyptus species is listed in the bulletin. Trees came from Casiguran, Aurora and PTFI San Teodoro, Oriental Mindoro.",
+      "The 12% species total is printed “-”. The Aurora trees alone show 12% MOR 116.56 MPa, MOE 13.99 GPa and MCS 53.21 MPa; these are not entered here.",
+      "Green MOR, MOE, SPL perpendicular and shear come from the Aurora trees only.",
+      "The printed green MCS total is 36.67, but the two site values (38.53 and 38.81) average 38.67. Check against the original.",
     ],
   },
   {
@@ -428,6 +495,29 @@ export const STRUCTURAL_GRADING: SpeciesGrading[] = [
       BULLETIN_NOTE_GREEN_ONLY,
       "Lowest stiffness of the bulletin species listed here (MOE 6.81 GPa), so deflection-controlled members such as long-span beams deserve caution. This is an inference from MOE, not a bulletin statement.",
       "No durability or dimensional-stability data, so exterior use cannot be assessed.",
+    ],
+  },
+  {
+    id: "mahogany",
+    commonName: "Mahogany (Big-leafed)",
+    botanicalName: "Swietenia mahogani (L.) Jacq.",
+    colorHex: "#7C2D12",
+    grade: { group: "III", detail: "Plantation species" },
+    sampleNote: "11 trees · FPRDI bulletin pp. 40–41",
+    groupingProperties: grouping(
+      [56.83, 69.2],
+      [6.61, 7.05],
+      [24.66, 36.11],
+      [5.77, 8.86],
+      [8.63, 10.61],
+      [0.51, 0.55],
+    ),
+    additionalProperties: [],
+    suitability: GROUP_III_USES,
+    research: [],
+    dataNotes: [
+      "Green and 12% values are both printed. The species total covers 11 trees from Makiling, Pagudpud and Dingras.",
+      "The name is copied as printed in the bulletin. Big-leaf mahogany is usually Swietenia macrophylla, so check that this matches the species your thesis means.",
     ],
   },
   {
@@ -533,84 +623,51 @@ export const STRUCTURAL_GRADING: SpeciesGrading[] = [
     botanicalName: "Acacia mangium Willd.",
     colorHex: "#451A03",
     grade: { group: "III", detail: "Plantation species" },
-    sampleNote: "1 tree · FPRDI bulletin pp. 38–39",
+    sampleNote: "3 trees · FPRDI bulletin pp. 38–41",
     groupingProperties: grouping(
-      [64.6, N],
-      [10.8, N],
-      [30.2, N],
-      [5.66, N],
-      [8.62, N],
-      [0.61, N],
+      [60.47, 90.41],
+      [9.34, 10.08],
+      [26.96, 39.53],
+      [5.1, 7.38],
+      [8.08, 10.93],
+      [0.54, 0.52],
     ),
-    additionalProperties: additional(
-      [39.2, N],
-      [23.0, N],
-      [11.2, N],
-      [5.44, N],
-      [4.68, N],
-      [N, N],
-    ),
+    additionalProperties: [],
     suitability: GROUP_III_USES,
     research: [],
     dataNotes: [
-      BULLETIN_NOTE_GREEN_ONLY,
-      "One tree only. Toughness is not printed.",
+      "Species total of 3 trees: 1 from Agusan del Sur and 2 from PTFI San Teodoro, Oriental Mindoro. Green values average both sites; the 12% values come from the Mindoro trees only.",
       ACACIA_NOTE,
     ],
   },
   {
-    id: "coconut",
-    commonName: "Coconut",
+    id: "coconut_medium",
+    commonName: "Coconut (medium-density)",
     botanicalName: "Cocos nucifera L.",
     colorHex: "#854D0E",
-    grade: null,
-    sampleNote: null,
-    groupingProperties: [],
+    grade: {
+      group: "IV",
+      detail:
+        "Group IV at 12% moisture. In green condition it is Group IV–V (C4 on MOE, C5 on MOR; full-size tests).",
+    },
+    groupPrefix: "Strength group",
+    groupingCaption:
+      "Averages for the sub-dermal zone, basic density 400–599 kg/m³. Historical 1985 Philippine reference, not the FPRDI bulletin.",
+    sampleNote: "Sub-dermal zone · UNIDO DP/ID/SER.A/649 (1985), PCA-Zamboanga",
+    groupingProperties: grouping(
+      [53.0, 63.0],
+      [6.88, 7.12],
+      [31.0, 38.0],
+      [2.85, 3.42],
+      [6.15, 7.96],
+      [N, N],
+    ),
     additionalProperties: [],
     suitability: null,
-    research: [
-      {
-        title: "Additional research (not the FPRDI bulletin)",
-        source:
-          "Killmann & Fink, FAO/GTZ Coconut Palm Stem Processing handbook (data attributed to Sulc, 1983)",
-        entries: [
-          {
-            heading: "High-density wood (> 0.6 g/cm³) · 12% moisture",
-            values: [
-              { label: "MOR", value: "104 MPa" },
-              { label: "MOE", value: "11,414 MPa" },
-              { label: "Compression ∥", value: "57 MPa" },
-              { label: "Shear", value: "13 MPa" },
-            ],
-            note: "Source describes this zone as suitable for load-bearing structural use, framing, flooring, stairs and furniture.",
-          },
-          {
-            heading: "Medium-density wood (0.4–0.59 g/cm³) · 12% moisture",
-            values: [
-              { label: "MOR", value: "63 MPa" },
-              { label: "MOE", value: "7,116 MPa" },
-              { label: "Compression ∥", value: "38 MPa" },
-              { label: "Shear", value: "8 MPa" },
-            ],
-            note: "Source describes this zone as suitable for limited load-bearing use, furniture and wall paneling.",
-          },
-          {
-            heading: "Low-density wood (0.25–0.39 g/cm³) · 12% moisture",
-            values: [
-              { label: "MOR", value: "33 MPa" },
-              { label: "MOE", value: "3,633 MPa" },
-              { label: "Compression ∥", value: "19 MPa" },
-              { label: "Shear", value: "Not reported" },
-            ],
-            note: "Source describes this zone as suitable for indoor, non-load use only.",
-          },
-        ],
-      },
-    ],
+    research: [],
     dataNotes: [
-      "Coconut is not listed in the FPRDI bulletin, so no strength group is available.",
-      "Coconut is a palm stem, not true timber. Properties depend on the density zone of the stem, so the zone must be known before any value is used.",
-      "Values are from 80-year-old Mindanao stems and were split into the three density groups from table text that lost its column breaks.",
+      ...COCONUT_1985_NOTES,
+      "Relative density is given only as basic density (400–599 kg/m³).",
     ],
   },
   {
@@ -618,32 +675,33 @@ export const STRUCTURAL_GRADING: SpeciesGrading[] = [
     commonName: "Mango",
     botanicalName: "Mangifera indica L.",
     colorHex: "#A16207",
-    grade: null,
-    sampleNote: null,
-    groupingProperties: [],
-    additionalProperties: [],
+    grade: {
+      group: "IV",
+      detail:
+        "Moderately low strength. This is the placement of Marasigan et al. (2024) using the FPRDI scheme, not a bulletin group.",
+    },
+    groupPrefix: "Strength group",
+    groupingCaption:
+      "Green-condition averages for manggang kalabaw from Marasigan et al. (2024). Not from the FPRDI bulletin.",
+    sampleNote: "3 trees, Laguna · Marasigan et al. (2024), Table 2, p. 100",
+    groupingProperties: grouping(
+      [40.44, N],
+      [4.6, N],
+      [19.3, N],
+      [4.81, N],
+      [4.02, N],
+      [N, N],
+    ),
+    additionalProperties: additional(
+      [20.39, N],
+      [N, N],
+      [N, N],
+      [4.21, N],
+      [3.98, N],
+      [4.02, N],
+    ),
     suitability: null,
     research: [
-      {
-        title: "Additional research (not the FPRDI bulletin)",
-        source:
-          "Marasigan et al. (2024), Journal of Tropical Forest Science 36(1): 91–104",
-        entries: [
-          {
-            heading: "Green · 3 senile trees, Laguna · ASTM D143",
-            values: [
-              { label: "MOR", value: "40.44 MPa" },
-              { label: "MOE", value: "4.60 GPa" },
-              { label: "Compression ∥", value: "19.30 MPa" },
-              { label: "SPL bending", value: "20.39 MPa" },
-              { label: "Compression ⟂", value: "4.81 MPa" },
-              { label: "Hardness side / end", value: "4.21 / 3.98 kN" },
-              { label: "Toughness", value: "4.02 J/spec." },
-            ],
-            note: "The authors place Mangifera indica in a “moderately low” class using the FPRDI scheme. This is a research placement, not a bulletin group, and the app has not recalculated it. Documented uses for that class are light: furniture, crates, pallets, carving and drafting boards.",
-          },
-        ],
-      },
       {
         title: "Genus-level reference",
         source: "PROSEA (Boer et al., 1995), “machang” group",
@@ -661,7 +719,11 @@ export const STRUCTURAL_GRADING: SpeciesGrading[] = [
       },
     ],
     dataNotes: [
-      "Mango is not listed in the FPRDI bulletin (Pahutan, M. altissima, is a different species), so no strength group is available.",
+      "Green values only (no 12%). Relative density is shown only in a figure in the paper, so it is left blank.",
+      "Small sample: 3 trees from one collection site in Laguna.",
+      "Shear and toughness are both printed as 4.02 (SD 0.46) in the source. This may be a typo, so double-check both against the paper.",
+      "Mango is not listed in the FPRDI bulletin (Pahutan, M. altissima, is a different species).",
+      "The authors list light documented uses for this class: furniture, crates, pallets, carving and drafting boards.",
       "Genus-level sources rate machang wood non-durable in exposed or ground contact.",
     ],
   },

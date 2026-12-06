@@ -6,7 +6,10 @@ import { AppButton } from "../../components/ui/AppButton";
 import { AppScreen } from "../../components/ui/AppScreen";
 import { radius, space, typeScale } from "../../constants/appTheme";
 import { SPECIES_DICTIONARY } from "../../constants/domain";
-import { SUPPORTED_SPECIES } from "../../constants/supportedSpecies";
+import {
+  CATALOG_ONLY_SPECIES,
+  SUPPORTED_SPECIES,
+} from "../../constants/supportedSpecies";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { useHistoryStore } from "../../stores/useHistoryStore";
 import { useOnboardingStore } from "../../stores/useOnboardingStore";
@@ -26,6 +29,41 @@ type ReferenceRow = {
   title: string;
   text: string;
   onPress: () => void;
+};
+
+type HomeSpecies = {
+  id: string;
+  name: string;
+  botanical: string;
+  colorHex: string;
+  /** true = tapping opens the species page; false = details are not written yet */
+  canOpen: boolean;
+};
+
+// Scanner species first, then the catalog-only ones
+const HOME_SPECIES: HomeSpecies[] = [
+  ...SUPPORTED_SPECIES.map((species) => ({
+    id: species.id,
+    name: species.commonName.replace(" (Coco Lumber)", "").replace(" Wood", ""),
+    botanical: species.botanicalName,
+    colorHex: species.colorHex,
+    canOpen: true,
+  })),
+  ...CATALOG_ONLY_SPECIES.map((species) => ({
+    id: species.id,
+    name: species.commonName,
+    botanical: species.botanicalName,
+    colorHex: species.colorHex,
+    canOpen: species.detailsAvailable,
+  })),
+];
+
+const chunk = <T,>(items: T[], size: number): T[][] => {
+  const rows: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    rows.push(items.slice(index, index + size));
+  }
+  return rows;
 };
 
 export default function HomeScreen() {
@@ -69,7 +107,7 @@ export default function HomeScreen() {
     {
       icon: "layers-outline",
       title: "Structural grading",
-      text: "FPRDI strength groups and measured properties",
+      text: "Strength groups and measured properties",
       onPress: () =>
         router.navigate({
           pathname: "/knowledge",
@@ -77,6 +115,65 @@ export default function HomeScreen() {
         }),
     },
   ];
+
+  const renderSpeciesCard = (species: HomeSpecies) => {
+    const content = (
+      <>
+        <View style={[styles.woodMark, { backgroundColor: species.colorHex }]}>
+          <Ionicons name="leaf-outline" size={18} color="#FFFFFF" />
+        </View>
+        <Text
+          numberOfLines={1}
+          style={[styles.speciesName, { color: theme.colors.text }]}
+        >
+          {species.name}
+        </Text>
+        <Text
+          numberOfLines={2}
+          style={[styles.botanical, { color: theme.colors.textMuted }]}
+        >
+          {species.botanical}
+        </Text>
+        {!species.canOpen ? (
+          <Text style={[styles.soon, { color: theme.colors.textMuted }]}>
+            Details soon
+          </Text>
+        ) : null}
+      </>
+    );
+    const cardStyle = [
+      styles.speciesCard,
+      {
+        backgroundColor: theme.colors.surface,
+        borderColor: theme.colors.border,
+      },
+    ];
+
+    if (!species.canOpen) {
+      return (
+        <View
+          key={species.id}
+          accessible
+          accessibilityLabel={`${species.name}. Details coming soon.`}
+          style={cardStyle}
+        >
+          {content}
+        </View>
+      );
+    }
+    return (
+      <TouchableOpacity
+        key={species.id}
+        accessibilityRole="button"
+        accessibilityLabel={`View ${species.name} reference`}
+        activeOpacity={0.82}
+        onPress={() => router.navigate(`/species/${species.id}`)}
+        style={cardStyle}
+      >
+        {content}
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <AppScreen>
@@ -141,7 +238,7 @@ export default function HomeScreen() {
         <AppButton
           label="Start a scan"
           icon="camera-outline"
-          labelColor="#FFFFFF"
+          labelColor="#ffffff"
           onPress={() => router.navigate("/(tabs)/scan")}
           style={{
             marginTop: 20,
@@ -229,10 +326,10 @@ export default function HomeScreen() {
         </>
       ) : null}
 
-      {/* ── Supported species ── */}
+      {/* ── Species: scanner species first, then catalog-only ── */}
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-          Supported species
+          Species
         </Text>
         <TouchableOpacity
           accessibilityRole="button"
@@ -244,42 +341,14 @@ export default function HomeScreen() {
           </Text>
         </TouchableOpacity>
       </View>
-      <View style={styles.speciesRow}>
-        {SUPPORTED_SPECIES.map((species) => (
-          <TouchableOpacity
-            key={species.id}
-            accessibilityRole="button"
-            accessibilityLabel={`View ${species.commonName} reference`}
-            activeOpacity={0.82}
-            onPress={() => router.navigate(`/species/${species.id}`)}
-            style={[
-              styles.speciesCard,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <View
-              style={[styles.woodMark, { backgroundColor: species.colorHex }]}
-            >
-              <Ionicons name="leaf-outline" size={18} color="#FFFFFF" />
-            </View>
-            <Text
-              numberOfLines={1}
-              style={[styles.speciesName, { color: theme.colors.text }]}
-            >
-              {species.commonName
-                .replace(" (Coco Lumber)", "")
-                .replace(" Wood", "")}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={[styles.botanical, { color: theme.colors.textMuted }]}
-            >
-              {species.botanicalName}
-            </Text>
-          </TouchableOpacity>
+      <Text style={[styles.sectionSub, { color: theme.colors.textMuted }]}>
+        The scanner identifies the first three.
+      </Text>
+      <View style={styles.speciesRows}>
+        {chunk(HOME_SPECIES, 3).map((row, rowIndex) => (
+          <View key={rowIndex} style={styles.speciesRow}>
+            {row.map(renderSpeciesCard)}
+          </View>
         ))}
       </View>
 
@@ -439,6 +508,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: -0.4,
   },
+  sectionSub: { fontSize: 13, marginBottom: space.sm, marginTop: -6 },
   link: { fontSize: 13, fontWeight: "800" },
 
   lastScan: {
@@ -454,6 +524,7 @@ const styles = StyleSheet.create({
   botanical: { fontSize: 12, fontStyle: "italic", marginTop: 2 },
   lastMeta: { fontSize: 12, fontWeight: "800", marginTop: 6 },
 
+  speciesRows: { gap: 10 },
   speciesRow: { flexDirection: "row", gap: 10 },
   speciesCard: {
     borderRadius: radius.md,
@@ -470,6 +541,7 @@ const styles = StyleSheet.create({
     width: 38,
   },
   speciesName: { fontSize: 14, fontWeight: "800" },
+  soon: { fontSize: 11, fontWeight: "700", marginTop: 8 },
 
   group: { borderRadius: radius.md, borderWidth: 1, overflow: "hidden" },
   groupRow: {
